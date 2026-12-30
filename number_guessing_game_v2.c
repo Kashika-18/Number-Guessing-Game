@@ -19,6 +19,7 @@ struct Player {
     int totalGames;
     int totalWins;
     int totalLosses;
+    int totalGuesses;
 };
 
 int main() {
@@ -40,10 +41,12 @@ int main() {
     int totalLosses;
     int highestScore;
     int savedScore;
+    int savedGuesses;
     char line[200];
     char searchKey[100];
     struct Player players[100];
     int playerCount = 0;
+    int totalGuesses;
 
     srand(time(NULL));
     
@@ -162,6 +165,8 @@ int main() {
             char playerName[50];
             char *scorePosition;
             int currentScore;
+            char *guessPosition;
+            int currentGuesses;
             float winPercentage;
             int i;
             int foundPlayer;
@@ -172,10 +177,18 @@ int main() {
                     continue;
                 }
                 scorePosition = strstr(line, "Score:");
+                guessPosition = strstr(line, "Guesses:");
 
                 if (scorePosition == NULL ||
                     sscanf(scorePosition + 6, "%d", &currentScore) != 1) {
                     continue;
+                }
+                if (guessPosition != NULL) {
+                    if (sscanf(guessPosition + 8, "%d", &currentGuesses) != 1) {
+                        currentGuesses = 0;
+                    }
+                } else {
+                    currentGuesses = 0;
                 }
                 resultPosition = strstr(line, "Result:");
                 foundPlayer = 0;
@@ -188,6 +201,7 @@ int main() {
                 }
                 if (foundPlayer == 1) {
                     players[i].totalGames++;
+                    players[i].totalGuesses += currentGuesses;
                     if (resultPosition != NULL &&
                         strstr(resultPosition, "Result: Won") != NULL) {
                         players[i].totalWins++;
@@ -209,6 +223,7 @@ int main() {
                     players[playerCount].totalGames = 1;
                     players[playerCount].totalWins = 0;
                     players[playerCount].totalLosses = 0;
+                    players[playerCount].totalGuesses = currentGuesses;
                     
                     if (resultPosition != NULL &&
                         strstr(resultPosition, "Result: Won") != NULL) {
@@ -239,18 +254,19 @@ int main() {
             if (playerCount == 0) {
                 printf("No player records found!\n");
             } else {
-                printf("\nRank   Username        Highest Score   Games   Wins   Losses   Win %%\n");
-                printf("---------------------------------------------\n");
+                printf("\nRank   Username        Highest Score   Games   Wins   Losses   Guesses   Win %%\n");
+                printf("-------------------------------------------------------------------------------\n");
                 for (i = 0; i < playerCount; i++) {
                     winPercentage = (float)players[i].totalWins /
                                     players[i].totalGames * 100;
-                    printf("%-6d %-15s %-15d %-8d %-6d %-6d %.2f%%\n",
+                    printf("%-6d %-15s %-15d %-8d %-6d %-8d %-9d %.2f%%\n",
                     i + 1,
                     players[i].username,
                     players[i].highestScore,
                     players[i].totalGames,
                     players[i].totalWins,
                     players[i].totalLosses,
+                    players[i].totalGuesses,
                     winPercentage);
                 }
             }
@@ -263,6 +279,7 @@ int main() {
         totalWins = 0;
         totalLosses = 0;
         highestScore = 0;
+        totalGuesses = 0;
         profileFile = fopen("game_history.txt", "r");
 
         if (profileFile == NULL) {
@@ -278,12 +295,18 @@ int main() {
                     totalGames++;
                     found = 1;
                     char *scorePosition = strstr(line, "Score:");
+                    char *guessPosition = strstr(line, "Guesses:");
 
                     if (scorePosition != NULL) {
                         if (sscanf(scorePosition + 6, "%d", &savedScore) == 1) {
                             if (savedScore > highestScore) {
                                 highestScore = savedScore;
                             }
+                        }
+                    }
+                    if (guessPosition != NULL) {
+                        if (sscanf(guessPosition + 8, "%d", &savedGuesses) == 1) {
+                            totalGuesses += savedGuesses;
                         }
                     }
                     if (strstr(line, "Result: Won") != NULL) {
@@ -300,6 +323,7 @@ int main() {
                 printf("Total Games Played: %d\n", totalGames);
                 printf("Total Wins: %d\n", totalWins);
                 printf("Total Losses: %d\n", totalLosses);
+                printf("Total Guesses: %d\n", totalGuesses);
                 printf("Highest Score: %d\n", highestScore);
             }
             fclose(profileFile);
@@ -310,6 +334,7 @@ int main() {
             int chance;
             int won = 0;
             int score = 0;
+            int gameGuesses = 0;
 
             FILE *historyFile;
             
@@ -467,21 +492,24 @@ int main() {
             guess = (int)guessValue;
 
             if (guess > max || guess < 1) {
-            printf("Out Of Range!! Enter a number between 1 and %d.\n\n", max);
-            } else if (guess > number) {
-            printf("TOO HIGH!!\n\n");
-            chance--;
-            printf("Chances left = %d\n", chance);
-        } else if(guess < number) {
-            printf("TOO LOW!!\n\n");
-            chance--;
-            printf("Chances left = %d\n", chance);
-        } else {
-            printf("CORRECT ANSWER!!\n");
-            won = 1;
+                printf("Out Of Range!! Enter a number between 1 and %d.\n\n", max);
+            } else {
+                gameGuesses++;
+
+                if (guess > number)  {
+                    printf("TOO HIGH!!\n\n");
+                    chance--;
+                    printf("Chances left = %d\n", chance);
+                } else if(guess < number) {
+                    printf("TOO LOW!!\n\n");
+                    chance--;
+                    printf("Chances left = %d\n", chance);
+                } else {
+                    printf("CORRECT ANSWER!!\n");
+                    won = 1;
+                }
+            } 
         }
-    } 
-    
     if (won == 1) {
         printf("YOU WON! CONGRATULATIONS!\n");
 
@@ -502,8 +530,8 @@ int main() {
         printf("Error opening history file!\n");
         return 1;
     }
-    if (fprintf(historyFile, "Username: %s | Difficulty: %d | Range: 1-%d | Result: %s | Score: %d\n",
-        username, difficulty, max, result == 1 ? "Won" : "Lost", score) < 0) {
+    if (fprintf(historyFile, "Username: %s | Difficulty: %d | Range: 1-%d | Result: %s | Score: %d | Guesses: %d\n",
+        username, difficulty, max, result == 1 ? "Won" : "Lost", score,gameGuesses) < 0) {
 
         printf("Error saving game history!\n");
 
